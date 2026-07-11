@@ -8,7 +8,7 @@ independiente del framework de persistencia y del transporte HTTP.
 >  **Documento de requerimientos completo:** [requirements.md](docs/requirements.md)
 
 
->  **Prototipo /  frontend:
+
 
 ## Tabla de contenidos
 
