@@ -6,9 +6,11 @@ persistence, config, security), pensada para que la logica de negocio (core) sea
 independiente del framework de persistencia y del transporte HTTP.
 
 >  **Documento de requerimientos completo:** [requirements.md](docs/requirements.md)
-
-
-
+>
+>  **Documento de arquitectura (explicación detallada de cada diagrama y decisiones de diseño):** [architecture.md](docs/architecture.md)
+>
+>  **Análisis de pruebas, cobertura, estático y dinámico:** [testing-and-analysis.md](docs/testing-and-analysis.md)
+>  **Prototipo / Figma del frontend:** [enlace a Figma](#) <!-- reemplazar con el link real -->
 
 ## Tabla de contenidos
 
@@ -19,7 +21,8 @@ independiente del framework de persistencia y del transporte HTTP.
 5. [Diagramas](#diagramas)
 6. [Seguridad](#seguridad)
 7. [Pruebas y cobertura](#pruebas-y-cobertura)
-8. [CI/CD](#cicd)
+8. [Análisis estático y dinámico](#análisis-estático-y-dinámico)
+9. [CI/CD](#cicd)
 
 ## Descripción del proyecto
 
@@ -167,6 +170,13 @@ flowchart LR
     class Client ext
 ```
 
+**Lectura del diagrama:** `JwtAuthFilter` intercepta la petición antes que el controller (si no
+hay token válido, la deja pasar como anónima porque este endpoint es de lectura pública).
+`PokemonController` implementa el contrato `PokemonApi` y delega en `PokemonServiceImpl`, que
+resuelve el Pokémon vía `PokemonPersistencePort` (PostgreSQL) y, en paralelo, incrementa el
+contador de vistas vía `StatsService` (MongoDB) — dos escrituras/lecturas independientes que no se
+bloquean entre sí. Detalle capa por capa en [architecture.md §3.1](docs/architecture.md#31-diagrama-de-componentes-get-v1pokemonid).
+
 ### Diagrama de clases
 
 Foco en `core/model` y sus relaciones (cardinalidades incluidas):
@@ -248,6 +258,12 @@ classDiagram
     classDef identity fill:#1b2d4f,stroke:#5a8bf0,color:#ffffff
     classDef stats fill:#4a3219,stroke:#b8874a,color:#ffffff
 ```
+
+**Lectura del diagrama:** es un corte solo del `core` — no incluye entidades JPA ni documentos de
+Mongo a propósito, porque esas son representaciones de persistencia, no el modelo de dominio. Las
+cardinalidades reflejan reglas de negocio: `Team "1" --> "1..6" Pokemon` es el límite de 6 Pokémon
+por equipo (validado por `TeamValidator`), y `Pokemon "1" --> "0..1" PokemonStats` marca que las
+estadísticas de combate son opcionales. Más contexto en [architecture.md §3.2](docs/architecture.md#32-diagrama-de-clases-coremodel).
 
 ### Diagrama entidad-relación (PostgreSQL)
 
@@ -331,6 +347,10 @@ erDiagram
     }
 ```
 
+**Lectura del diagrama:** `POKEMON_TYPE` es tabla de unión porque un Pokémon puede tener más de un
+tipo (relación N–N real). `POKEMON_STATS` está separada de `POKEMON` (1–0..1) en vez de ser
+columnas de la misma tabla, siguiendo la misma opcionalidad del diagrama de clases.
+
 ### Diagrama de documentos (MongoDB)
 
 No tiene relaciones formales entre colecciones (a diferencia de SQL): `pokemon_views` se llena en
@@ -360,6 +380,12 @@ erDiagram
     }
 ```
 
+**Lectura del diagrama:** se usa notación entidad-relación solo por legibilidad (Mermaid no tiene
+un tipo nativo "de documentos"), pero **no** implica joins ni integridad referencial entre
+`pokemon_views` y `team_stats`: son colecciones independientes, cada una alimentada por su propio
+evento (`StatsPersistenceAdapter`). Por qué el proyecto usa dos bases de datos distintas se explica
+en [architecture.md §2](docs/architecture.md#2-por-qué-dos-bases-de-datos).
+
 ## Seguridad
 
 - Autenticación **stateless** vía JWT (`Authorization: Bearer <token>`).
@@ -377,7 +403,24 @@ open target/site/jacoco/index.html
 
 Meta de cobertura: **≥ 70%** (verificado automáticamente por el plugin de JaCoCo en `mvn test`,
 excluyendo DTOs, entidades y clases de configuración).
-<img width="1171" height="338" alt="image" src="https://github.com/user-attachments/assets/ac3c581e-25fa-4cec-a7ff-bc6097687c6a" />
+
+**Última ejecución registrada:** 91 pruebas unitarias, 0 fallas, 0 errores, distribuidas en
+`controller.impl`, `core.service`, `core.validator`, `persistence.adapter` y `security`.
+Cobertura de líneas total: **86.3 %**, por encima del mínimo exigido. El análisis completo,
+paquete por paquete, está en [testing-and-analysis.md](docs/testing-and-analysis.md).
+
+## Análisis estático y dinámico
+
+- **Dinámico:** la cobertura de JaCoCo funciona como análisis dinámico — mide qué código se
+  ejecuta realmente al correr las pruebas. La brecha más relevante hoy está en `security`
+  (39.3 % de cobertura de líneas): `JwtService` y `CurrentUserProvider` están cubiertos al 100 %,
+  pero `JwtAuthFilter`, `UserDetailsServiceImpl` y `OAuth2SuccessHandler` no tienen pruebas
+  propias (0 %). Detalle y pruebas recomendadas para cerrar la brecha en
+  [testing-and-analysis.md §3](docs/testing-and-analysis.md#3-brechas-de-cobertura-identificadas-análisis-dinámico).
+- **Estático:** el proyecto todavía no tiene un plugin de análisis estático (Checkstyle, PMD o
+  SpotBugs) configurado en `pom.xml`. La revisión manual de convenciones, riesgos puntuales y la
+  recomendación de incorporarlo al `pom.xml` (siguiendo el mismo patrón que el plugin de JaCoCo)
+  está en [testing-and-analysis.md §4](docs/testing-and-analysis.md#4-análisis-estático).
 
 ## CI/CD
 
