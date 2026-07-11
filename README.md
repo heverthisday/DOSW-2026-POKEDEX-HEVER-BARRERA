@@ -6,7 +6,7 @@ persistence, config, security), pensada para que la logica de negocio (core) sea
 independiente del framework de persistencia y del transporte HTTP.
 
 >  **Documento de requerimientos completo:** [requirements.md](docs/requirements.md)
->  **Prototipo / Figma del frontend:** [enlace a Figma](#) <!-- reemplazar con el link real -->
+>  **Prototipo /  frontend:
 
 ## Tabla de contenidos
 
