@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FavoriteServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pokedex-api</a> &gt; <a href="index.source.html" class="el_package">com.pokedex.core.service.impl</a> &gt; <span class="el_source">FavoriteServiceImpl.java</span></div><h1>FavoriteServiceImpl.java</h1><pre class="source lang-java linenums">package com.pokedex.core.service.impl;
+
+import com.pokedex.core.exception.DuplicateResourceException;
+import com.pokedex.core.exception.ResourceNotFoundException;
+import com.pokedex.core.model.Pokemon;
+import com.pokedex.core.port.FavoritePersistencePort;
+import com.pokedex.core.port.PokemonPersistencePort;
+import com.pokedex.core.service.interfaces.FavoriteService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class FavoriteServiceImpl implements FavoriteService {
+
+    private final FavoritePersistencePort favoritePort;
+    private final PokemonPersistencePort pokemonPort;
+
+    @Override
+    public List&lt;Pokemon&gt; findByUser(Long userId) {
+<span class="fc" id="L24">        return favoritePort.findByUser(userId);</span>
+    }
+
+    @Override
+    @Transactional
+    public void add(Long userId, Long pokemonId) {
+<span class="fc" id="L30">        pokemonPort.findById(pokemonId)</span>
+<span class="fc" id="L31">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Pokemon&quot;, &quot;id&quot;, pokemonId));</span>
+
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        if (favoritePort.exists(userId, pokemonId)) {</span>
+<span class="fc" id="L34">            throw new DuplicateResourceException(&quot;Favorite&quot;, &quot;pokemonId&quot;, pokemonId);</span>
+        }
+<span class="fc" id="L36">        favoritePort.add(userId, pokemonId);</span>
+<span class="fc" id="L37">    }</span>
+
+    @Override
+    @Transactional
+    public void remove(Long userId, Long pokemonId) {
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (!favoritePort.exists(userId, pokemonId)) {</span>
+<span class="fc" id="L43">            throw new ResourceNotFoundException(&quot;Favorite&quot;, &quot;pokemonId&quot;, pokemonId);</span>
+        }
+<span class="fc" id="L45">        favoritePort.remove(userId, pokemonId);</span>
+<span class="fc" id="L46">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

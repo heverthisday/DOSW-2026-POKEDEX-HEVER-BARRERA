@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PokemonController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pokedex-api</a> &gt; <a href="index.source.html" class="el_package">com.pokedex.controller.impl</a> &gt; <span class="el_source">PokemonController.java</span></div><h1>PokemonController.java</h1><pre class="source lang-java linenums">package com.pokedex.controller.impl;
+
+import com.pokedex.controller.api.PokemonApi;
+import com.pokedex.controller.dto.request.PokemonRequest;
+import com.pokedex.controller.dto.response.PokemonResponse;
+import com.pokedex.controller.mapper.PokemonDtoMapper;
+import com.pokedex.core.model.Pokemon;
+import com.pokedex.core.service.interfaces.PokemonService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+import java.net.URI;
+
+@org.springframework.web.bind.annotation.RestController
+@RequiredArgsConstructor
+public class PokemonController implements PokemonApi {
+
+    private final PokemonService pokemonService;
+    private final PokemonDtoMapper mapper;
+
+    @Override
+    public ResponseEntity&lt;Page&lt;PokemonResponse&gt;&gt; findAll(Pageable pageable) {
+<span class="fc" id="L27">        Page&lt;PokemonResponse&gt; page = pokemonService.findAll(pageable).map(mapper::toResponse);</span>
+<span class="fc" id="L28">        return ResponseEntity.ok(page);</span>
+    }
+
+    @Override
+    public ResponseEntity&lt;PokemonResponse&gt; findById(Long id) {
+<span class="fc" id="L33">        return ResponseEntity.ok(mapper.toResponse(pokemonService.findById(id)));</span>
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
+    public ResponseEntity&lt;PokemonResponse&gt; create(PokemonRequest request) {
+<span class="fc" id="L39">        Pokemon created = pokemonService.create(mapper.toDomain(request));</span>
+<span class="fc" id="L40">        URI location = ServletUriComponentsBuilder.fromCurrentRequest()</span>
+<span class="fc" id="L41">                .path(&quot;/{id}&quot;).buildAndExpand(created.getId()).toUri();</span>
+<span class="fc" id="L42">        return ResponseEntity.created(location).body(mapper.toResponse(created));</span>
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
+    public ResponseEntity&lt;PokemonResponse&gt; update(Long id, PokemonRequest request) {
+<span class="fc" id="L48">        Pokemon updated = pokemonService.update(id, mapper.toDomain(request));</span>
+<span class="fc" id="L49">        return ResponseEntity.ok(mapper.toResponse(updated));</span>
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
+    public ResponseEntity&lt;Void&gt; delete(Long id) {
+<span class="fc" id="L55">        pokemonService.delete(id);</span>
+<span class="fc" id="L56">        return ResponseEntity.noContent().build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

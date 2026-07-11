@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TeamPersistenceAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pokedex-api</a> &gt; <a href="index.source.html" class="el_package">com.pokedex.persistence.adapter</a> &gt; <span class="el_source">TeamPersistenceAdapter.java</span></div><h1>TeamPersistenceAdapter.java</h1><pre class="source lang-java linenums">package com.pokedex.persistence.adapter;
+
+import com.pokedex.core.exception.ResourceNotFoundException;
+import com.pokedex.core.model.Pokemon;
+import com.pokedex.core.model.Team;
+import com.pokedex.core.port.TeamPersistencePort;
+import com.pokedex.persistence.entity.relational.PokemonEntity;
+import com.pokedex.persistence.entity.relational.TeamEntity;
+import com.pokedex.persistence.entity.relational.UserEntity;
+import com.pokedex.persistence.mapper.TeamPersistenceMapper;
+import com.pokedex.persistence.repository.relational.TeamJpaRepository;
+import jakarta.persistence.EntityManager;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Optional;
+
+@Component
+@RequiredArgsConstructor
+public class TeamPersistenceAdapter implements TeamPersistencePort {
+
+    private final TeamJpaRepository repository;
+    private final TeamPersistenceMapper mapper;
+    private final EntityManager entityManager;
+
+    @Override
+    public List&lt;Team&gt; findByUser(Long userId) {
+<span class="fc" id="L29">        return repository.findByUser_Id(userId).stream().map(mapper::toDomain).toList();</span>
+    }
+
+    @Override
+    public Optional&lt;Team&gt; findById(Long id) {
+<span class="fc" id="L34">        return repository.findWithDetailsById(id).map(mapper::toDomain);</span>
+    }
+
+    @Override
+    public Team save(Team team) {
+<span class="fc" id="L39">        UserEntity userRef = entityManager.getReference(UserEntity.class, team.getUserId());</span>
+<span class="fc" id="L40">        List&lt;PokemonEntity&gt; pokemonRefs = team.getPokemons().stream()</span>
+<span class="fc" id="L41">                .map(Pokemon::getId)</span>
+<span class="fc" id="L42">                .map(id -&gt; entityManager.getReference(PokemonEntity.class, id))</span>
+<span class="fc" id="L43">                .toList();</span>
+
+<span class="fc" id="L45">        TeamEntity toSave = TeamEntity.builder()</span>
+<span class="fc" id="L46">                .id(team.getId()) // null en creación -&gt; IDENTITY genera uno nuevo</span>
+<span class="fc" id="L47">                .user(userRef)</span>
+<span class="fc" id="L48">                .name(team.getName())</span>
+<span class="fc" id="L49">                .pokemons(pokemonRefs)</span>
+<span class="fc" id="L50">                .build();</span>
+
+<span class="fc" id="L52">        return mapper.toDomain(repository.save(toSave));</span>
+    }
+
+    @Override
+    public void deleteById(Long id) {
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (!repository.existsById(id)) {</span>
+<span class="fc" id="L58">            throw new ResourceNotFoundException(&quot;Team&quot;, &quot;id&quot;, id);</span>
+        }
+<span class="fc" id="L60">        repository.deleteById(id);</span>
+<span class="fc" id="L61">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

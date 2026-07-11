@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StatsPersistenceAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pokedex-api</a> &gt; <a href="index.source.html" class="el_package">com.pokedex.persistence.adapter</a> &gt; <span class="el_source">StatsPersistenceAdapter.java</span></div><h1>StatsPersistenceAdapter.java</h1><pre class="source lang-java linenums">package com.pokedex.persistence.adapter;
+
+import com.pokedex.core.model.PokemonStatsSummary;
+import com.pokedex.core.port.StatsPersistencePort;
+import com.pokedex.persistence.entity.document.PokemonViewDocument;
+import com.pokedex.persistence.entity.document.TeamStatsDocument;
+import com.pokedex.persistence.repository.document.PokemonViewMongoRepository;
+import com.pokedex.persistence.repository.document.TeamStatsMongoRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Component
+@RequiredArgsConstructor
+public class StatsPersistenceAdapter implements StatsPersistencePort {
+
+    private final PokemonViewMongoRepository viewRepository;
+    private final TeamStatsMongoRepository teamStatsRepository;
+    private final MongoTemplate mongoTemplate;
+
+    @Override
+    public void recordView(Long pokemonId, String pokemonName) {
+<span class="fc" id="L29">        PokemonViewDocument doc = viewRepository.findByPokemonId(pokemonId)</span>
+<span class="fc" id="L30">                .orElseGet(() -&gt; PokemonViewDocument.builder()</span>
+<span class="fc" id="L31">                        .pokemonId(pokemonId)</span>
+<span class="fc" id="L32">                        .pokemonName(pokemonName)</span>
+<span class="fc" id="L33">                        .viewCount(0L)</span>
+<span class="fc" id="L34">                        .build());</span>
+
+<span class="fc" id="L36">        doc.setViewCount(doc.getViewCount() + 1);</span>
+<span class="fc" id="L37">        doc.setLastViewed(LocalDateTime.now());</span>
+<span class="fc" id="L38">        viewRepository.save(doc);</span>
+<span class="fc" id="L39">    }</span>
+
+    @Override
+    public void recordPick(Long pokemonId, String pokemonName, Long teamId) {
+<span class="fc" id="L43">        TeamStatsDocument doc = teamStatsRepository.findByPokemonId(pokemonId)</span>
+<span class="fc" id="L44">                .orElseGet(() -&gt; TeamStatsDocument.builder()</span>
+<span class="fc" id="L45">                        .pokemonId(pokemonId)</span>
+<span class="fc" id="L46">                        .pokemonName(pokemonName)</span>
+<span class="fc" id="L47">                        .timesPicked(0L)</span>
+<span class="fc" id="L48">                        .pickedByTeams(new ArrayList&lt;&gt;())</span>
+<span class="fc" id="L49">                        .build());</span>
+
+<span class="fc" id="L51">        doc.setTimesPicked(doc.getTimesPicked() + 1);</span>
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">        if (doc.getPickedByTeams() == null) {</span>
+<span class="nc" id="L53">            doc.setPickedByTeams(new ArrayList&lt;&gt;());</span>
+        }
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (!doc.getPickedByTeams().contains(teamId)) {</span>
+<span class="fc" id="L56">            doc.getPickedByTeams().add(teamId);</span>
+        }
+<span class="fc" id="L58">        teamStatsRepository.save(doc);</span>
+<span class="fc" id="L59">    }</span>
+
+    @Override
+    public List&lt;PokemonStatsSummary&gt; findTopViewed(int limit) {
+<span class="fc" id="L63">        Query query = new Query().with(Sort.by(Sort.Direction.DESC, &quot;view_count&quot;)).limit(limit);</span>
+<span class="fc" id="L64">        return mongoTemplate.find(query, PokemonViewDocument.class).stream()</span>
+<span class="fc" id="L65">                .map(d -&gt; PokemonStatsSummary.builder()</span>
+<span class="fc" id="L66">                        .pokemonId(d.getPokemonId())</span>
+<span class="fc" id="L67">                        .pokemonName(d.getPokemonName())</span>
+<span class="fc" id="L68">                        .viewCount(d.getViewCount())</span>
+<span class="fc" id="L69">                        .timesPicked(0L)</span>
+<span class="fc" id="L70">                        .build())</span>
+<span class="fc" id="L71">                .toList();</span>
+    }
+
+    @Override
+    public List&lt;PokemonStatsSummary&gt; findTopPicked(int limit) {
+<span class="fc" id="L76">        Query query = new Query().with(Sort.by(Sort.Direction.DESC, &quot;times_picked&quot;)).limit(limit);</span>
+<span class="fc" id="L77">        return mongoTemplate.find(query, TeamStatsDocument.class).stream()</span>
+<span class="fc" id="L78">                .map(d -&gt; PokemonStatsSummary.builder()</span>
+<span class="fc" id="L79">                        .pokemonId(d.getPokemonId())</span>
+<span class="fc" id="L80">                        .pokemonName(d.getPokemonName())</span>
+<span class="fc" id="L81">                        .viewCount(0L)</span>
+<span class="fc" id="L82">                        .timesPicked(d.getTimesPicked())</span>
+<span class="fc" id="L83">                        .build())</span>
+<span class="fc" id="L84">                .toList();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

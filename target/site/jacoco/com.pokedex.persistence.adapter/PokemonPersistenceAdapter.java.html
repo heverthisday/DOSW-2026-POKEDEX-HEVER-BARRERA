@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PokemonPersistenceAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pokedex-api</a> &gt; <a href="index.source.html" class="el_package">com.pokedex.persistence.adapter</a> &gt; <span class="el_source">PokemonPersistenceAdapter.java</span></div><h1>PokemonPersistenceAdapter.java</h1><pre class="source lang-java linenums">package com.pokedex.persistence.adapter;
+
+import com.pokedex.core.exception.BusinessException;
+import com.pokedex.core.exception.ResourceNotFoundException;
+import com.pokedex.core.model.Pokemon;
+import com.pokedex.core.model.PokemonStats;
+import com.pokedex.core.port.PokemonPersistencePort;
+import com.pokedex.persistence.entity.relational.PokemonEntity;
+import com.pokedex.persistence.entity.relational.PokemonStatsEntity;
+import com.pokedex.persistence.entity.relational.RegionEntity;
+import com.pokedex.persistence.entity.relational.TypeEntity;
+import com.pokedex.persistence.mapper.PokemonPersistenceMapper;
+import com.pokedex.persistence.repository.relational.PokemonJpaRepository;
+import com.pokedex.persistence.repository.relational.PokemonStatsJpaRepository;
+import com.pokedex.persistence.repository.relational.RegionJpaRepository;
+import com.pokedex.persistence.repository.relational.TypeJpaRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Optional;
+import java.util.Set;
+
+@Component
+@RequiredArgsConstructor
+public class PokemonPersistenceAdapter implements PokemonPersistencePort {
+
+    private final PokemonJpaRepository repository;
+    private final RegionJpaRepository regionRepository;
+    private final TypeJpaRepository typeRepository;
+    private final PokemonStatsJpaRepository statsRepository;
+    private final PokemonPersistenceMapper mapper;
+
+    @Override
+    public Optional&lt;Pokemon&gt; findById(Long id) {
+<span class="fc" id="L40">        return repository.findWithDetailsById(id).map(mapper::toDomain);</span>
+    }
+
+    @Override
+    public Page&lt;Pokemon&gt; findAll(Pageable pageable) {
+<span class="fc" id="L45">        return repository.findAll(pageable).map(mapper::toDomain);</span>
+    }
+
+    @Override
+    public boolean existsByNationalNumber(Integer number) {
+<span class="fc" id="L50">        return repository.existsByNationalNumber(number);</span>
+    }
+
+    @Override
+    @Transactional
+    public Pokemon save(Pokemon pokemon) {
+<span class="fc" id="L56">        RegionEntity region = resolveRegion(pokemon.getRegionId());</span>
+<span class="fc" id="L57">        Set&lt;TypeEntity&gt; types = resolveTypes(pokemon.getTypes());</span>
+
+<span class="fc" id="L59">        PokemonEntity entity = PokemonEntity.builder()</span>
+<span class="fc" id="L60">                .id(pokemon.getId()) // null en creación -&gt; IDENTITY genera uno nuevo</span>
+<span class="fc" id="L61">                .nationalNumber(pokemon.getNationalNumber())</span>
+<span class="fc" id="L62">                .name(pokemon.getName())</span>
+<span class="fc" id="L63">                .description(pokemon.getDescription())</span>
+<span class="fc" id="L64">                .imageUrl(pokemon.getImageUrl())</span>
+<span class="fc" id="L65">                .generation(pokemon.getGeneration())</span>
+<span class="fc" id="L66">                .hasMega(Boolean.TRUE.equals(pokemon.getHasMega()))</span>
+<span class="fc" id="L67">                .region(region)</span>
+<span class="fc" id="L68">                .types(types)</span>
+<span class="fc" id="L69">                .build();</span>
+
+<span class="fc" id="L71">        PokemonEntity saved = repository.save(entity);</span>
+<span class="fc" id="L72">        saveStats(saved.getId(), pokemon.getStats());</span>
+
+        // Reusamos los datos ya validados del dominio en vez de otro round-trip a BD.
+<span class="fc" id="L75">        return mapper.toDomain(saved).toBuilder()</span>
+<span class="fc" id="L76">                .id(saved.getId())</span>
+<span class="fc" id="L77">                .stats(pokemon.getStats())</span>
+<span class="fc" id="L78">                .build();</span>
+    }
+
+    @Override
+    public void deleteById(Long id) {
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        if (!repository.existsById(id)) {</span>
+<span class="fc" id="L84">            throw new ResourceNotFoundException(&quot;Pokemon&quot;, &quot;id&quot;, id);</span>
+        }
+<span class="fc" id="L86">        repository.deleteById(id);</span>
+<span class="fc" id="L87">    }</span>
+
+    private RegionEntity resolveRegion(Long regionId) {
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        if (regionId == null) {</span>
+<span class="fc" id="L91">            return null;</span>
+        }
+<span class="fc" id="L93">        return regionRepository.findById(regionId)</span>
+<span class="fc" id="L94">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Region&quot;, &quot;id&quot;, regionId));</span>
+    }
+
+    private Set&lt;TypeEntity&gt; resolveTypes(List&lt;String&gt; typeNames) {
+<span class="pc bpc" id="L98" title="1 of 4 branches missed.">        if (typeNames == null || typeNames.isEmpty()) {</span>
+<span class="fc" id="L99">            return Set.of();</span>
+        }
+<span class="fc" id="L101">        List&lt;TypeEntity&gt; found = typeRepository.findByNameIgnoreCaseIn(typeNames);</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (found.size() != typeNames.size()) {</span>
+<span class="fc" id="L103">            throw new BusinessException(</span>
+                    &quot;Uno o mas tipos no existen en el catalogo: &quot; + typeNames, &quot;INVALID_TYPE&quot;);
+        }
+<span class="fc" id="L106">        return new LinkedHashSet&lt;&gt;(found);</span>
+    }
+
+    private void saveStats(Long pokemonId, PokemonStats stats) {
+        // Simplifica el caso &quot;update&quot;: borra el registro anterior (si existe) y crea uno nuevo,
+        // en vez de mutar in-place (la entidad JPA no expone setters, ver guia de Lombok del plan).
+<span class="fc" id="L112">        statsRepository.deleteByPokemon_Id(pokemonId);</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        if (stats == null) {</span>
+<span class="fc" id="L114">            return;</span>
+        }
+
+<span class="fc" id="L117">        PokemonEntity pokemonRef = repository.getReferenceById(pokemonId);</span>
+<span class="fc" id="L118">        PokemonStatsEntity statsEntity = PokemonStatsEntity.builder()</span>
+<span class="fc" id="L119">                .pokemon(pokemonRef)</span>
+<span class="fc" id="L120">                .hp(stats.getHp())</span>
+<span class="fc" id="L121">                .attack(stats.getAttack())</span>
+<span class="fc" id="L122">                .defense(stats.getDefense())</span>
+<span class="fc" id="L123">                .specialAttack(stats.getSpecialAttack())</span>
+<span class="fc" id="L124">                .specialDefense(stats.getSpecialDefense())</span>
+<span class="fc" id="L125">                .speed(stats.getSpeed())</span>
+<span class="fc" id="L126">                .build();</span>
+<span class="fc" id="L127">        statsRepository.save(statsEntity);</span>
+<span class="fc" id="L128">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

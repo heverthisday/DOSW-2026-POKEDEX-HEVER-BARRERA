@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OAuth2SuccessHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pokedex-api</a> &gt; <a href="index.source.html" class="el_package">com.pokedex.security</a> &gt; <span class="el_source">OAuth2SuccessHandler.java</span></div><h1>OAuth2SuccessHandler.java</h1><pre class="source lang-java linenums">package com.pokedex.security;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+
+/**
+ * Maneja el callback de Google OAuth2: toma el perfil autenticado por Google
+ * y genera un JWT propio del sistema para que el cliente lo use en las siguientes peticiones.
+ */
+@Component
+@RequiredArgsConstructor
+public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
+
+    private final JwtService jwtService;
+
+    @Override
+    public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
+                                         Authentication authentication) throws IOException, ServletException {
+
+<span class="nc" id="L30">        OAuth2User oAuth2User = (OAuth2User) authentication.getPrincipal();</span>
+<span class="nc" id="L31">        String email = oAuth2User.getAttribute(&quot;email&quot;);</span>
+
+        // TODO: buscar o crear el User (rol TRAINER por defecto) en UserPersistencePort
+<span class="nc" id="L34">        var userDetails = User.builder()</span>
+<span class="nc" id="L35">                .username(email)</span>
+<span class="nc" id="L36">                .password(&quot;&quot;)</span>
+<span class="nc" id="L37">                .authorities(new SimpleGrantedAuthority(&quot;ROLE_TRAINER&quot;))</span>
+<span class="nc" id="L38">                .build();</span>
+
+<span class="nc" id="L40">        String token = jwtService.generateToken(userDetails);</span>
+
+<span class="nc" id="L42">        response.setContentType(&quot;application/json&quot;);</span>
+<span class="nc" id="L43">        response.getWriter().write(&quot;{\&quot;token\&quot;: \&quot;&quot; + token + &quot;\&quot;}&quot;);</span>
+<span class="nc" id="L44">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

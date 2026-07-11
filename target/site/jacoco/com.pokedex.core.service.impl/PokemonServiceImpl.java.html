@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PokemonServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pokedex-api</a> &gt; <a href="index.source.html" class="el_package">com.pokedex.core.service.impl</a> &gt; <span class="el_source">PokemonServiceImpl.java</span></div><h1>PokemonServiceImpl.java</h1><pre class="source lang-java linenums">package com.pokedex.core.service.impl;
+
+import com.pokedex.core.exception.DuplicateResourceException;
+import com.pokedex.core.exception.ResourceNotFoundException;
+import com.pokedex.core.model.Pokemon;
+import com.pokedex.core.port.PokemonPersistencePort;
+import com.pokedex.core.service.interfaces.PokemonService;
+import com.pokedex.core.service.interfaces.StatsService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+<span class="fc" id="L18">@Slf4j</span>
+public class PokemonServiceImpl implements PokemonService {
+
+    private final PokemonPersistencePort pokemonPort;
+    private final StatsService statsService;
+
+    @Override
+    public Page&lt;Pokemon&gt; findAll(Pageable pageable) {
+<span class="nc" id="L26">        return pokemonPort.findAll(pageable);</span>
+    }
+
+    @Override
+    public Pokemon findById(Long id) {
+<span class="fc" id="L31">        log.debug(&quot;Buscando Pokemon con id: {}&quot;, id);</span>
+<span class="fc" id="L32">        Pokemon pokemon = pokemonPort.findById(id)</span>
+<span class="fc" id="L33">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Pokemon&quot;, &quot;id&quot;, id));</span>
+<span class="fc" id="L34">        statsService.recordView(pokemon.getId(), pokemon.getName());</span>
+<span class="fc" id="L35">        return pokemon;</span>
+    }
+
+    @Override
+    @Transactional
+    public Pokemon create(Pokemon pokemon) {
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (pokemonPort.existsByNationalNumber(pokemon.getNationalNumber())) {</span>
+<span class="fc" id="L42">            throw new DuplicateResourceException(&quot;Pokemon&quot;, &quot;nationalNumber&quot;, pokemon.getNationalNumber());</span>
+        }
+<span class="fc" id="L44">        return pokemonPort.save(pokemon);</span>
+    }
+
+    @Override
+    @Transactional
+    public Pokemon update(Long id, Pokemon pokemon) {
+<span class="nc" id="L50">        findById(id); // valida existencia</span>
+<span class="nc" id="L51">        return pokemonPort.save(pokemon.toBuilder().id(id).build());</span>
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id) {
+<span class="nc" id="L57">        findById(id); // valida existencia</span>
+<span class="nc" id="L58">        pokemonPort.deleteById(id);</span>
+<span class="nc" id="L59">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

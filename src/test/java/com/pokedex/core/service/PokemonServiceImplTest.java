@@ -6,6 +6,7 @@ import com.pokedex.core.model.Pokemon;
 import com.pokedex.core.model.PokemonStats;
 import com.pokedex.core.port.PokemonPersistencePort;
 import com.pokedex.core.service.impl.PokemonServiceImpl;
+import com.pokedex.core.service.interfaces.StatsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,9 @@ class PokemonServiceImplTest {
 
     @Mock
     private PokemonPersistencePort pokemonPort;
+
+    @Mock
+    private StatsService statsService;
 
     @InjectMocks
     private PokemonServiceImpl service;
