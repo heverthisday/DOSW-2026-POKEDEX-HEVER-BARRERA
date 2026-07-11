@@ -1,0 +1,56 @@
+spring:
+  application:
+    name: pokedex-api
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/pokedex_db
+    username: postgres
+    password: password
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate   # Flyway controla el esquema
+    show-sql: false
+    open-in-view: false    # evita lazy loading en la vista
+
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/pokedex_stats
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  # OAuth2 / login con Google: descomentar cuando tengas client-id y client-secret reales
+  # (Google Cloud Console -> Credentials -> OAuth 2.0 Client ID). Mientras esté vacío,
+  # Spring falla al arrancar porque valida que el client-id no sea vacío.
+  # security:
+  #   oauth2:
+  #     client:
+  #       registration:
+  #         google:
+  #           client-id: ${GOOGLE_CLIENT_ID:}
+  #           client-secret: ${GOOGLE_CLIENT_SECRET:}
+  #           scope: openid, profile, email
+
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:changeme-en-produccion-usar-variable-de-entorno-larga}
+    expiration-ms: 86400000  # 24 horas
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    com.pokedex: DEBUG
+    org.hibernate.SQL: WARN
