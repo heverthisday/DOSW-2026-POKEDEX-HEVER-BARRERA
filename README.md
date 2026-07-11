@@ -377,6 +377,7 @@ open target/site/jacoco/index.html
 
 Meta de cobertura: **≥ 70%** (verificado automáticamente por el plugin de JaCoCo en `mvn test`,
 excluyendo DTOs, entidades y clases de configuración).
+<img width="1171" height="338" alt="image" src="https://github.com/user-attachments/assets/ac3c581e-25fa-4cec-a7ff-bc6097687c6a" />
 
 ## CI/CD
 
