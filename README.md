@@ -22,7 +22,7 @@ independiente del framework de persistencia y del transporte HTTP.
 6. [Seguridad](#seguridad)
 7. [Pruebas y cobertura](#pruebas-y-cobertura)
 8. [Análisis estático y dinámico](#análisis-estático-y-dinámico)
-9. [CI/CD](#cicd)
+
 
 ## Descripción del proyecto
 
@@ -422,15 +422,4 @@ paquete por paquete, está en [testing-and-analysis.md](docs/testing-and-analysi
   recomendación de incorporarlo al `pom.xml` (siguiendo el mismo patrón que el plugin de JaCoCo)
   está en [testing-and-analysis.md §4](docs/testing-and-analysis.md#4-análisis-estático).
 
-## CI/CD
 
-El pipeline (`.github/workflows/ci.yml`) en cada push/PR a `main`/`develop`:
-
-1. Levanta PostgreSQL y MongoDB como servicios de CI.
-2. Compila el proyecto.
-3. Corre las pruebas y genera el reporte de JaCoCo.
-4. Empaqueta el `.jar` y lo publica como artifact.
-
-El `Dockerfile` (multi-stage) permite construir una imagen lista para desplegar en
-cualquier proveedor (Render, Railway, EC2, etc.) — el job de `deploy` está comentado
-en el workflow como punto de partida.
