@@ -5,8 +5,8 @@ estadisticas de uso. Construida con **arquitectura por capas** (controller, core
 persistence, config, security), pensada para que la logica de negocio (core) sea
 independiente del framework de persistencia y del transporte HTTP.
 
-> 📄 **Documento de requerimientos completo:** [enlace al documento de requerimientos](#) <!-- reemplazar con el link real (Google Docs / Notion / PDF) -->
-> 🎨 **Prototipo / Figma del frontend:** [enlace a Figma](#) <!-- reemplazar con el link real -->
+>  **Documento de requerimientos completo:** [requirements.md](docs/requirements.md)
+>  **Prototipo / Figma del frontend:** [enlace a Figma](#) <!-- reemplazar con el link real -->
 
 ## Tabla de contenidos
 
@@ -90,19 +90,273 @@ export JWT_SECRET=$(openssl rand -base64 32)
 
 ## Diagramas
 
-> Los diagramas se documentan en `/docs/diagrams` (Lucidchart/draw.io) y se enlazan aquí
-> con su explicación técnica. **No se incluyen diagramas de secuencia** (excluidos del alcance).
+> **No se incluyen diagramas de secuencia** (excluidos del alcance). Los diagramas están
+> escritos en Mermaid y se renderizan automáticamente en GitHub.
 
-- **Diagrama de componentes específico** — flujo completo de `GET /api/v1/pokemon/{id}` a través de
-  `PokemonController → PokemonApi → PokemonService → PokemonPersistencePort → PokemonPersistenceAdapter
-  → PokemonJpaRepository → PostgreSQL`.
-- **Diagrama de clases** — foco en `core/model` (`Pokemon`, `PokemonStats`, `User`, `Team`) y sus
-  relaciones con los servicios.
-- **Diagrama entidad-relación (PostgreSQL)** — `app_user`, `pokemon`, `region`, `type`, `pokemon_type`,
-  `pokemon_stats`, `team`, `team_pokemon`, `favorite` (ver `V1__init_schema.sql`).
-- **Diagrama de documentos (MongoDB)** — colecciones `pokemon_views` y `team_stats`.
+### Diagrama de componentes específico
 
-*(Pendiente: insertar imágenes/enlaces de cada diagrama una vez creados en la herramienta elegida)*
+Flujo completo de una petición `GET /api/v1/pokemon/{id}` a través de las 5 capas:
+
+```mermaid
+---
+config:
+  theme: dark
+  flowchart:
+    curve: linear
+    nodeSpacing: 30
+    rankSpacing: 60
+---
+flowchart LR
+    Client["Client Web/Mobile"]
+
+    subgraph SEC["Seguridad"]
+        JWT["JwtAuthFilter"]
+    end
+
+    subgraph CTRL["Capa Controller"]
+        Ctrl["PokemonController"]
+        Api["PokemonApi"]
+        DtoMap["PokemonDtoMapper"]
+    end
+
+    subgraph CORE["Capa Core"]
+        Svc["PokemonServiceImpl"]
+        Stats["StatsService"]
+    end
+
+    subgraph PERS["Capa Persistence"]
+        Port["PokemonPersistencePort"]
+        Adapter["PokemonPersistenceAdapter"]
+        Repo["PokemonJpaRepository"]
+        StatsAdapter["StatsPersistenceAdapter"]
+    end
+
+    subgraph DB["Bases de datos"]
+        PG[("PostgreSQL")]
+        Mongo[("MongoDB")]
+    end
+
+    Client --> JWT --> Ctrl
+    Ctrl -.implementa.-> Api
+    Ctrl --> Svc
+    Svc --> Stats
+    Svc --> Port
+    Svc --> DtoMap
+    DtoMap --> Ctrl
+    Port -.implementado por.-> Adapter
+    Adapter --> Repo
+    Stats --> StatsAdapter
+    Repo --> PG
+    StatsAdapter --> Mongo
+    Ctrl --> Client
+
+    classDef security fill:#4a3219,stroke:#b8874a,color:#ffffff
+    classDef controller fill:#1b2d4f,stroke:#5a8bf0,color:#ffffff
+    classDef core fill:#1a3f1f,stroke:#5fe080,color:#ffffff
+    classDef persistence fill:#4f1f1f,stroke:#de7a7a,color:#ffffff
+    classDef db fill:#0f1a0f,stroke:#5fe080,color:#ffffff
+    classDef ext fill:#101010,stroke:#ffffff,color:#ffffff
+
+    class JWT security
+    class Ctrl,Api,DtoMap controller
+    class Svc,Stats core
+    class Port,Adapter,Repo,StatsAdapter persistence
+    class PG,Mongo db
+    class Client ext
+```
+
+### Diagrama de clases
+
+Foco en `core/model` y sus relaciones (cardinalidades incluidas):
+
+```mermaid
+---
+config:
+  theme: dark
+---
+classDiagram
+    class Pokemon {
+        Long id
+        Integer nationalNumber
+        String name
+        String description
+        String imageUrl
+        List~String~ types
+        String region
+        Long regionId
+        Integer generation
+        Boolean hasMega
+        PokemonStats stats
+    }
+
+    class PokemonStats {
+        Integer hp
+        Integer attack
+        Integer defense
+        Integer specialAttack
+        Integer specialDefense
+        Integer speed
+        +getTotal() Integer
+    }
+
+    class Team {
+        Long id
+        Long userId
+        String name
+        List~Pokemon~ pokemons
+    }
+
+    class User {
+        Long id
+        String email
+        String username
+        String passwordHash
+        Role role
+        boolean enabled
+    }
+
+    class Role {
+        <<enumeration>>
+        GUEST
+        TRAINER
+        ADMIN
+    }
+
+    class PokemonStatsSummary {
+        Long pokemonId
+        String pokemonName
+        Long viewCount
+        Long timesPicked
+    }
+
+    Pokemon "1" --> "0..1" PokemonStats : tiene
+    Team "1" --> "1..6" Pokemon : contiene
+    User "1" --> "0..*" Team : posee
+    User "1" --> "1" Role : tiene
+    Pokemon "1" --> "0..1" PokemonStatsSummary : resume estadisticas de
+
+    class Pokemon:::core
+    class PokemonStats:::core
+    class Team:::core
+    class User:::identity
+    class Role:::identity
+    class PokemonStatsSummary:::stats
+
+    classDef core fill:#1a3f1f,stroke:#5fe080,color:#ffffff
+    classDef identity fill:#1b2d4f,stroke:#5a8bf0,color:#ffffff
+    classDef stats fill:#4a3219,stroke:#b8874a,color:#ffffff
+```
+
+### Diagrama entidad-relación (PostgreSQL)
+
+```mermaid
+---
+config:
+  theme: dark
+---
+erDiagram
+    APP_USER ||--o{ TEAM : "crea"
+    APP_USER ||--o{ FAVORITE : "marca"
+    REGION ||--o{ POKEMON : "ubica"
+    POKEMON ||--o{ POKEMON_TYPE : "tiene"
+    TYPE ||--o{ POKEMON_TYPE : "clasifica"
+    POKEMON ||--o| POKEMON_STATS : "tiene"
+    POKEMON ||--o{ TEAM_POKEMON : "incluido en"
+    TEAM ||--o{ TEAM_POKEMON : "contiene"
+    POKEMON ||--o{ FAVORITE : "es favorito de"
+
+    APP_USER {
+        bigint id PK
+        varchar email UK
+        varchar username UK
+        varchar password_hash
+        varchar role
+        boolean enabled
+    }
+
+    REGION {
+        bigint id PK
+        varchar name UK
+    }
+
+    TYPE {
+        bigint id PK
+        varchar name UK
+    }
+
+    POKEMON {
+        bigint id PK
+        int national_number UK
+        varchar name
+        varchar description
+        varchar image_url
+        int generation
+        boolean has_mega
+        bigint region_id FK
+        timestamp created_at
+    }
+
+    POKEMON_TYPE {
+        bigint pokemon_id FK
+        bigint type_id FK
+    }
+
+    POKEMON_STATS {
+        bigint id PK
+        bigint pokemon_id FK
+        int hp
+        int attack
+        int defense
+        int special_attack
+        int special_defense
+        int speed
+    }
+
+    TEAM {
+        bigint id PK
+        bigint user_id FK
+        varchar name
+    }
+
+    TEAM_POKEMON {
+        bigint team_id FK
+        bigint pokemon_id FK
+    }
+
+    FAVORITE {
+        bigint user_id FK
+        bigint pokemon_id FK
+    }
+```
+
+### Diagrama de documentos (MongoDB)
+
+No tiene relaciones formales entre colecciones (a diferencia de SQL): `pokemon_views` se llena en
+cada `GET /pokemon/{id}` y `team_stats` en cada creación de equipo, ambas independientes entre sí
+desde `StatsPersistenceAdapter`.
+
+```mermaid
+---
+config:
+  theme: dark
+---
+erDiagram
+    POKEMON_VIEWS {
+        string id PK
+        long pokemon_id
+        string pokemon_name
+        long view_count
+        datetime last_viewed
+    }
+
+    TEAM_STATS {
+        string id PK
+        long pokemon_id
+        string pokemon_name
+        long times_picked
+        array pickedByTeams
+    }
+```
 
 ## Seguridad
 
